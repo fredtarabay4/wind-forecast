@@ -239,29 +239,23 @@
       <!-- Flowing Metrics Strip Inside the Same Section -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-zinc-800/80">
         <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 px-4 py-3">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Wind / Gust</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Max Wind / Gust</div>
           <div id="current-wind-gust-tile" class="text-xl sm:text-2xl font-black text-white mt-1">-- / -- mph</div>
-          <div class="text-xs text-zinc-500 mt-0.5">
-            Today’s max sustained / gust
-          </div>
         </div>
 
         <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 px-4 py-3">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Current Temp</div>
           <div id="current-temp-now" class="text-xl sm:text-2xl font-black text-emerald-300 mt-1">--°F</div>
-          <div class="text-xs text-zinc-500 mt-0.5">Live reading</div>
         </div>
 
         <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 px-4 py-3">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Today’s High</div>
           <div id="today-temp-high" class="text-xl sm:text-2xl font-black text-amber-300 mt-1">--°F</div>
-          <div class="text-xs text-zinc-500 mt-0.5">Daily peak</div>
         </div>
 
         <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 px-4 py-3">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Today’s Low</div>
           <div id="today-temp-low" class="text-xl sm:text-2xl font-black text-sky-300 mt-1">--°F</div>
-          <div class="text-xs text-zinc-500 mt-0.5">Daily low</div>
         </div>
       </div>
 
@@ -296,30 +290,26 @@
         </button>
       </div>
 
-      <!-- Tomorrow High / Low & Peak Wind Summary -->
+      <!-- Tomorrow Peak Wind & High / Low Summary -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 p-4">
-          <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Tomorrow’s High</div>
-          <div id="tmrw-temp-high" class="text-2xl font-black text-amber-300 mt-1">--°F</div>
-          <div class="text-xs text-zinc-500 mt-0.5">Daytime peak temp</div>
-        </div>
-
-        <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 p-4">
-          <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Tomorrow’s Low</div>
-          <div id="tmrw-temp-low" class="text-2xl font-black text-sky-300 mt-1">--°F</div>
-          <div class="text-xs text-zinc-500 mt-0.5">Overnight / early low</div>
-        </div>
-
         <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 p-4">
           <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Max Sustained Wind</div>
           <div id="tmrw-max-wind" class="text-2xl font-black text-white mt-1">-- mph</div>
-          <div class="text-xs text-zinc-500 mt-0.5">Tomorrow daily high</div>
         </div>
 
         <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 p-4">
           <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Peak Wind Gust</div>
           <div id="tmrw-max-gust" class="text-2xl font-black text-white mt-1">-- mph</div>
-          <div class="text-xs text-zinc-500 mt-0.5">Highest expected gust</div>
+        </div>
+
+        <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 p-4">
+          <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Tomorrow’s High</div>
+          <div id="tmrw-temp-high" class="text-2xl font-black text-amber-300 mt-1">--°F</div>
+        </div>
+
+        <div class="rounded-xl bg-zinc-950/85 border border-zinc-800/90 p-4">
+          <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Tomorrow’s Low</div>
+          <div id="tmrw-temp-low" class="text-2xl font-black text-sky-300 mt-1">--°F</div>
         </div>
       </div>
 
@@ -327,7 +317,6 @@
       <div class="space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-sm font-bold text-zinc-200">Time-of-Day Breakdown</h3>
-          <span id="tomorrow-source-note" class="text-xs text-zinc-400">Ready</span>
         </div>
         <div id="tomorrow-blocks-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <!-- Populated safely via JS -->
@@ -788,7 +777,6 @@
         if (els.tmrwTempLow) els.tmrwTempLow.textContent = formatTempF(tmrw.tempLowF);
         if (els.tmrwMaxWind) els.tmrwMaxWind.textContent = formatMph(tmrw.maxWind);
         if (els.tmrwMaxGust) els.tmrwMaxGust.textContent = formatMph(tmrw.maxGust);
-        if (els.tomorrowSourceNote) els.tomorrowSourceNote.textContent = tmrw.sourceLabel || 'Forecast';
 
         if (!els.tomorrowBlocksGrid) return;
         const blocks = Array.isArray(tmrw.blocks) && tmrw.blocks.length ? tmrw.blocks : buildFallbackTomorrow().blocks;
@@ -1015,7 +1003,6 @@
           tempLowF,
           maxWind: Math.round(maxWind),
           maxGust: Math.round(maxGust),
-          sourceLabel: 'Open-Meteo Hourly & Daily',
           blocks,
         };
       }
@@ -1100,7 +1087,7 @@
           if (els.liveBadgeStatus) els.liveBadgeStatus.textContent = 'Offline Fallback';
           const previousTomorrow = state.tomorrow;
           const hasLiveTomorrow =
-            previousTomorrow && previousTomorrow.sourceLabel === 'Open-Meteo Hourly & Daily';
+            previousTomorrow && Array.isArray(previousTomorrow.blocks) && previousTomorrow.blocks.length > 0;
           if (!hasLiveTomorrow) {
             state.tomorrow = buildFallbackTomorrow();
           }
