@@ -197,12 +197,12 @@
               </span>
             </div>
 
-            <div class="flex flex-wrap items-baseline justify-center sm:justify-start gap-2.5 pt-0.5">
+            <div class="flex flex-wrap items-baseline justify-center sm:justify-start gap-2 pt-0.5">
               <div class="text-3xl sm:text-4xl font-black tracking-tight text-white">
-                <span id="effective-wind-readout">8</span> <span class="text-lg sm:text-xl font-bold text-zinc-400">mph</span>
+                <span id="effective-wind-readout">13</span> <span class="text-lg sm:text-xl font-bold text-zinc-400">mph Gusts</span>
               </div>
-              <span class="text-xs sm:text-sm text-zinc-400">
-                Peak (Max of Wind &amp; Gust)
+              <span class="text-base sm:text-lg font-semibold text-zinc-400">
+                (<span id="sustained-wind-inline" class="text-zinc-200 font-bold">9</span> sustained)
               </span>
             </div>
           </div>
@@ -242,7 +242,7 @@
           <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Wind / Gust</div>
           <div id="current-wind-gust-tile" class="text-xl sm:text-2xl font-black text-white mt-1">-- / -- mph</div>
           <div class="text-xs text-zinc-500 mt-0.5">
-            Sustained <span id="readout-wind" class="text-zinc-300 font-medium">--</span> • Gust <span id="readout-gust" class="text-zinc-300 font-medium">--</span> mph
+            Today’s max sustained / gust
           </div>
         </div>
 
@@ -654,6 +654,8 @@
       const state = {
         wind: 9,
         gust: 13,
+        todayMaxWind: 14,
+        todayMaxGust: 22,
         currentTempF: 42,
         todayHighF: 52,
         todayLowF: 27,
@@ -685,13 +687,12 @@
         activeTierName: document.getElementById('active-tier-name'),
         activeTierRange: document.getElementById('active-tier-range'),
         effectiveWindReadout: document.getElementById('effective-wind-readout'),
+        sustainedWindInline: document.getElementById('sustained-wind-inline'),
         fetchWindBtn: document.getElementById('fetch-wind-btn'),
         fetchSpinner: document.getElementById('fetch-spinner'),
         fetchBtnText: document.getElementById('fetch-btn-text'),
         autorefreshSelect: document.getElementById('autorefresh-select'),
         currentWindGustTile: document.getElementById('current-wind-gust-tile'),
-        readoutWind: document.getElementById('readout-wind'),
-        readoutGust: document.getElementById('readout-gust'),
         currentTempNow: document.getElementById('current-temp-now'),
         todayTempHigh: document.getElementById('today-temp-high'),
         todayTempLow: document.getElementById('today-temp-low'),
@@ -836,7 +837,14 @@
       }
 
       function renderStatusCard() {
-        const effectiveSpeed = Math.max(toFiniteNumber(state.wind, 0), toFiniteNumber(state.gust, 0));
+        const sustainedRounded = Math.round(toFiniteNumber(state.wind, 0));
+        const gustRounded = Math.max(sustainedRounded, Math.round(toFiniteNumber(state.gust, sustainedRounded)));
+        const effectiveSpeed = Math.max(sustainedRounded, gustRounded);
+        const todayMaxWindRounded = Math.round(toFiniteNumber(state.todayMaxWind, sustainedRounded));
+        const todayMaxGustRounded = Math.max(
+          todayMaxWindRounded,
+          Math.round(toFiniteNumber(state.todayMaxGust, gustRounded))
+        );
         const tier = getTierForSpeed(effectiveSpeed);
         const isOffline = Boolean(state.isOfflineFallback);
         const binColor = isOffline ? '#9ca3af' : tier.accentHex;
@@ -855,11 +863,10 @@
         if (els.activeTierName) els.activeTierName.textContent = tier.name;
         if (els.activeTierRange) els.activeTierRange.textContent = tier.rangeText;
 
-        if (els.effectiveWindReadout) els.effectiveWindReadout.textContent = String(Math.round(effectiveSpeed));
-        if (els.readoutWind) els.readoutWind.textContent = String(Math.round(toFiniteNumber(state.wind, 0)));
-        if (els.readoutGust) els.readoutGust.textContent = String(Math.round(toFiniteNumber(state.gust, 0)));
+        if (els.effectiveWindReadout) els.effectiveWindReadout.textContent = String(gustRounded);
+        if (els.sustainedWindInline) els.sustainedWindInline.textContent = String(sustainedRounded);
         if (els.currentWindGustTile) {
-          els.currentWindGustTile.textContent = `${Math.round(toFiniteNumber(state.wind, 0))} / ${Math.round(toFiniteNumber(state.gust, 0))} mph`;
+          els.currentWindGustTile.textContent = `${todayMaxWindRounded} / ${todayMaxGustRounded} mph`;
         }
         if (els.currentTempNow) els.currentTempNow.textContent = formatTempF(state.currentTempF);
         if (els.todayTempHigh) els.todayTempHigh.textContent = formatTempF(state.todayHighF);
@@ -1057,6 +1064,18 @@
           state.wind = windMph;
           state.gust = gustMph;
 
+          const dailyMaxWind =
+            daily && Array.isArray(daily.wind_speed_10m_max) && Number.isFinite(Number(daily.wind_speed_10m_max[0]))
+              ? Math.max(0, Math.round(Number(daily.wind_speed_10m_max[0])))
+              : windMph;
+          const dailyMaxGust =
+            daily && Array.isArray(daily.wind_gusts_10m_max) && Number.isFinite(Number(daily.wind_gusts_10m_max[0]))
+              ? Math.max(dailyMaxWind, Math.round(Number(daily.wind_gusts_10m_max[0])))
+              : Math.max(dailyMaxWind, gustMph);
+
+          state.todayMaxWind = dailyMaxWind;
+          state.todayMaxGust = dailyMaxGust;
+
           if (current.temperature_2m !== undefined && Number.isFinite(Number(current.temperature_2m))) {
             state.currentTempF = Math.round(Number(current.temperature_2m));
           }
@@ -1183,6 +1202,8 @@
             hideRuntimeError();
             state.wind = 9;
             state.gust = 13;
+            state.todayMaxWind = 14;
+            state.todayMaxGust = 22;
             state.tomorrow = buildFallbackTomorrow();
             renderAll();
             fetchWeatherData();
