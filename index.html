@@ -506,6 +506,51 @@
         return TIERS.find((t) => speed >= t.min && speed <= t.max) || TIERS[0];
       }
 
+      // 5 temperature bands (°F): <=32 freezing, 33-59 cool/crisp, 60-84 warm, 85-99 hot, 100+ scorching
+      const TEMP_TIERS = [
+        { max: 32, textClass: 'text-sky-300' },
+        { max: 59, textClass: 'text-emerald-300' },
+        { max: 84, textClass: 'text-amber-300' },
+        { max: 99, textClass: 'text-orange-400' },
+        { max: Infinity, textClass: 'text-rose-400' },
+      ];
+
+      function getTempColorClass(tempF, isOffline) {
+        if (isOffline) return 'text-zinc-300';
+        const num = toFiniteNumber(tempF, null);
+        if (num === null) return 'text-zinc-400';
+        const band = TEMP_TIERS.find((t) => num <= t.max) || TEMP_TIERS[1];
+        return band.textClass;
+      }
+
+      // Wind readout tint aligned with the 6 official wind tiers
+      function getWindColorClass(mph, isOffline) {
+        if (isOffline) return 'text-zinc-300';
+        const num = toFiniteNumber(mph, null);
+        if (num === null) return 'text-zinc-400';
+        const tier = getTierForSpeed(num);
+        switch (tier.id) {
+          case 'chillin':
+            return 'text-emerald-300';
+          case 'side-eye':
+            return 'text-yellow-300';
+          case 'drumline':
+            return 'text-orange-400';
+          case 'smackdown':
+            return 'text-red-400';
+          case 'colorado-special':
+            return 'text-purple-300';
+          case 'witness-protection':
+          default:
+            return 'text-rose-300';
+        }
+      }
+
+      function setElementColorClass(el, colorClass, baseClasses) {
+        if (!el) return;
+        el.className = `${baseClasses} ${colorClass}`.trim();
+      }
+
       function getOfflineFallbackBinSvg() {
         return `
           <svg viewBox="0 0 80 80" class="w-12 h-12 sm:w-14 sm:h-14 shrink-0" role="img" aria-label="Offline grey faceless trash can">
@@ -773,18 +818,35 @@
         const tmrw = state.tomorrow || buildFallbackTomorrow();
         const isOffline = Boolean(state.isOfflineFallback);
         if (els.tomorrowDateLabel) els.tomorrowDateLabel.textContent = tmrw.dateLabel;
-        if (els.tmrwTempHigh) els.tmrwTempHigh.textContent = formatTempF(tmrw.tempHighF);
-        if (els.tmrwTempLow) els.tmrwTempLow.textContent = formatTempF(tmrw.tempLowF);
-        if (els.tmrwMaxWind) els.tmrwMaxWind.textContent = formatMph(tmrw.maxWind);
-        if (els.tmrwMaxGust) els.tmrwMaxGust.textContent = formatMph(tmrw.maxGust);
+        if (els.tmrwTempHigh) {
+          els.tmrwTempHigh.textContent = formatTempF(tmrw.tempHighF);
+          setElementColorClass(els.tmrwTempHigh, getTempColorClass(tmrw.tempHighF, isOffline), 'text-2xl font-black mt-1');
+        }
+        if (els.tmrwTempLow) {
+          els.tmrwTempLow.textContent = formatTempF(tmrw.tempLowF);
+          setElementColorClass(els.tmrwTempLow, getTempColorClass(tmrw.tempLowF, isOffline), 'text-2xl font-black mt-1');
+        }
+        if (els.tmrwMaxWind) {
+          els.tmrwMaxWind.textContent = formatMph(tmrw.maxWind);
+          setElementColorClass(els.tmrwMaxWind, getWindColorClass(tmrw.maxWind, isOffline), 'text-2xl font-black mt-1');
+        }
+        if (els.tmrwMaxGust) {
+          els.tmrwMaxGust.textContent = formatMph(tmrw.maxGust);
+          setElementColorClass(els.tmrwMaxGust, getWindColorClass(tmrw.maxGust, isOffline), 'text-2xl font-black mt-1');
+        }
 
         if (!els.tomorrowBlocksGrid) return;
         const blocks = Array.isArray(tmrw.blocks) && tmrw.blocks.length ? tmrw.blocks : buildFallbackTomorrow().blocks;
 
         els.tomorrowBlocksGrid.innerHTML = blocks
           .map((blk) => {
-            const peakMph = Math.max(toFiniteNumber(blk.wind, 0), toFiniteNumber(blk.gust, 0));
+            const windVal = Math.round(toFiniteNumber(blk.wind, 0));
+            const gustVal = Math.round(toFiniteNumber(blk.gust, 0));
+            const peakMph = Math.max(windVal, gustVal);
             const tier = getTierForSpeed(peakMph);
+            const tempColorClass = getTempColorClass(blk.tempF, isOffline);
+            const windColorClass = getWindColorClass(windVal, isOffline);
+            const gustColorClass = getWindColorClass(gustVal, isOffline);
             const cardStyle = isOffline
               ? 'background: rgba(24, 24, 27, 0.92); border-color: rgba(113, 113, 122, 0.45);'
               : `background: linear-gradient(160deg, ${escapeHtml(tier.hex)}33 0%, rgba(9, 9, 11, 0.92) 72%); border-color: ${escapeHtml(tier.accentHex)}55;`;
@@ -802,7 +864,7 @@
                 <div class="flex items-start justify-between gap-2">
                   <div>
                     <div class="text-sm font-bold text-white">${escapeHtml(blk.label)}</div>
-                    <div class="text-xs text-zinc-400">${escapeHtml(blk.window)} • ${formatTempF(blk.tempF)}</div>
+                    <div class="text-xs text-zinc-400">${escapeHtml(blk.window)} • <span class="font-semibold ${tempColorClass}">${formatTempF(blk.tempF)}</span></div>
                   </div>
                   <div class="rounded-lg bg-zinc-950/75 p-1 border border-white/10 shrink-0">
                     ${blockSvg}
@@ -815,7 +877,7 @@
                     <span>${escapeHtml(tier.name)}</span>
                   </span>
                   <div class="text-xs text-zinc-300 mt-1.5">
-                    Wind <strong class="text-white">${Math.round(toFiniteNumber(blk.wind, 0))}</strong> • Gust <strong class="text-white">${Math.round(toFiniteNumber(blk.gust, 0))} mph</strong>
+                    Wind <strong class="${windColorClass}">${windVal}</strong> • Gust <strong class="${gustColorClass}">${gustVal} mph</strong>
                   </div>
                 </div>
               </div>
@@ -855,10 +917,36 @@
         if (els.sustainedWindInline) els.sustainedWindInline.textContent = String(sustainedRounded);
         if (els.currentWindGustTile) {
           els.currentWindGustTile.textContent = `${todayMaxWindRounded} / ${todayMaxGustRounded} mph`;
+          setElementColorClass(
+            els.currentWindGustTile,
+            getWindColorClass(todayMaxGustRounded, isOffline),
+            'text-xl sm:text-2xl font-black mt-1'
+          );
         }
-        if (els.currentTempNow) els.currentTempNow.textContent = formatTempF(state.currentTempF);
-        if (els.todayTempHigh) els.todayTempHigh.textContent = formatTempF(state.todayHighF);
-        if (els.todayTempLow) els.todayTempLow.textContent = formatTempF(state.todayLowF);
+        if (els.currentTempNow) {
+          els.currentTempNow.textContent = formatTempF(state.currentTempF);
+          setElementColorClass(
+            els.currentTempNow,
+            getTempColorClass(state.currentTempF, isOffline),
+            'text-xl sm:text-2xl font-black mt-1'
+          );
+        }
+        if (els.todayTempHigh) {
+          els.todayTempHigh.textContent = formatTempF(state.todayHighF);
+          setElementColorClass(
+            els.todayTempHigh,
+            getTempColorClass(state.todayHighF, isOffline),
+            'text-xl sm:text-2xl font-black mt-1'
+          );
+        }
+        if (els.todayTempLow) {
+          els.todayTempLow.textContent = formatTempF(state.todayLowF);
+          setElementColorClass(
+            els.todayTempLow,
+            getTempColorClass(state.todayLowF, isOffline),
+            'text-xl sm:text-2xl font-black mt-1'
+          );
+        }
 
         if (els.lastUpdatedLabel) els.lastUpdatedLabel.textContent = state.lastUpdatedText;
 
