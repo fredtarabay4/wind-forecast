@@ -1289,6 +1289,21 @@
             closeChartModal();
           }
         });
+
+        // Pause background polling while the tab is hidden to conserve Open-Meteo quota
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            if (autoRefreshTimerId !== null) {
+              clearInterval(autoRefreshTimerId);
+              autoRefreshTimerId = null;
+            }
+            return;
+          }
+          if (state.autoRefreshSeconds > 0) {
+            fetchWeatherData();
+            resetAutoRefreshInterval(state.autoRefreshSeconds);
+          }
+        });
       }
 
       try {
